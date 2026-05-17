@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Trắc Nghiệm 500 Câu Hỏi</title>
+    <style>
+        :root {
+            --primary-color: #2b6cb0;
+            --success-color: #48bb78;
+            --danger-color: #f56565;
+            --gray-light: #edf2f7;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f7fafc;
+            display: flex;
+            height: 100vh;
+        }
+        /* Bố cục chính */
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        /* Vùng nội dung câu hỏi */
+        .quiz-area {
+            flex: 3;
+            padding: 20px;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+        /* Vùng danh sách câu hỏi bên phải */
+        .sidebar {
+            flex: 1;
+            background-color: #fff;
+            border-left: 1px solid #e2e8f0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            max-width: 350px;
+        }
+        .quiz-header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .upload-box {
+            background: #ebf8ff;
+            padding: 20px;
+            border: 2px dashed #bee3f8;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .question-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+        .options-list {
+            list-style: none;
+            padding: 0;
+        }
+        .option-item {
+            padding: 12px 15px;
+            margin: 8px 0;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .option-item:hover:not(.disabled) {
+            background-color: #ebf8ff;
+            border-color: #bee3f8;
+        }
+        /* Trạng thái đúng / sai */
+        .option-item.correct {
+            background-color: #c6f6d5 !important;
+            border-color: var(--success-color) !important;
+            color: #22543d;
+            font-weight: bold;
+        }
+        .option-item.wrong {
+            background-color: #fed7d7 !important;
+            border-color: var(--danger-color) !important;
+            color: #742a2a;
+        }
+        .option-item.disabled {
+            cursor: not-allowed;
+        }
+        /* Nút chuyển hướng câu hỏi */
+        .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover { background-color: #2b6cb0; }
+        button:disabled { background-color: #cbd5e0; cursor: not-allowed; }
+        
+        .btn-submit { background-color: #ed8936; width: 100%; margin-top: 15px;}
+        .btn-submit:hover { background-color: #dd6b20; }
+        .btn-reset { background-color: #e53e3e; margin-top: 10px; width: 100%; }
+        .btn-reset:hover { background-color: #c53030; }
+
+        /* Grid danh sách câu hỏi ở Sidebar */
+        .q-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            overflow-y: auto;
+            flex-grow: 1;
+            padding: 10px 0;
+        }
+        .q-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 40px;
+            background-color: #edf2f7;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 500;
+            border: 1px solid transparent;
+        }
+        .q-badge.current { border-color: var(--primary-color); box-shadow: 0 0 0 2px #bee3f8; }
+        .q-badge.answered-correct { background-color: var(--success-color); color: white; }
+        .q-badge.answered-wrong { background-color: var(--danger-color); color: white; }
+
+        /* Kết quả */
+        .result-box {
+            display: none;
+            background: #ebf8ff;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #bee3f8;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="quiz-area">
+        <div class="quiz-header">
+            <h2 id="quiz-title">Hệ Thống Trắc Nghiệm</h2>
+            <div id="progress-text">Câu: 0 / 0</div>
+        </div>
+
+        <div class="upload-box" id="upload-container">
+            <h3>Chọn file câu hỏi để bắt đầu</h3>
+            <p>Vui lòng chọn file <strong>dapan.json</strong> chứa 500 câu hỏi của bạn:</p>
+            <input type="file" id="file-input" accept=".json" style="font-size: 16px;">
+        </div>
+
+        <div class="result-box" id="result-box">
+            <h3>KẾT QUẢ BÀI LÀM</h3>
+            <p id="score-text" style="font-size: 18px; font-weight: bold;"></p>
+        </div>
+
+        <div id="question-container">
+            </div>
+
+        <div class="nav-buttons" id="nav-group" style="display: none;">
+            <button id="btn-prev" onclick="prevQuestion()">◀ Câu trước</button>
+            <button id="btn-next" onclick="nextQuestion()">Câu tiếp theo ▶</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <h3>Danh Sách Câu Hỏi</h3>
+        <p style="font-size: 13px; color: #718096;">Màu xanh: Đúng | Màu đỏ: Sai</p>
+        <div class="q-grid" id="question-grid">
+            </div>
+        <button class="btn-submit" id="btn-submit-main" onclick="submitQuiz()" style="display: none;">Nộp Bài & Xem Điểm</button>
+        <button class="btn-reset" id="btn-reset-main" onclick="resetQuiz()" style="display: none;">Làm lại từ đầu</button>
+    </div>
+</div>
+
+<script>
+    let questions = []; 
+    let currentIndex = 0; 
+    let userAnswers = {}; 
+
+    // Lắng nghe sự kiện chọn file JSON từ máy tính
+    document.getElementById('file-input').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                // Đọc nội dung file JSON và gán vào biến questions
+                questions = JSON.parse(evt.target.result);
+                
+                if (Array.isArray(questions) && questions.length > 0) {
+                    // Ẩn khung upload, hiện các nút điều hướng
+                    document.getElementById('upload-container').style.display = 'none';
+                    document.getElementById('nav-group').style.display = 'flex';
+                    document.getElementById('btn-submit-main').style.display = 'block';
+                    document.getElementById('btn-reset-main').style.display = 'block';
+
+                    initQuiz();
+                } else {
+                    alert("Cấu trúc file JSON không hợp lệ hoặc không có dữ liệu!");
+                }
+            } catch (err) {
+                alert("Lỗi khi đọc file JSON! Xin vui lòng kiểm tra lại file.");
+                console.error(err);
+            }
+        };
+        reader.readAsText(file, 'UTF-8');
+    });
+
+    function initQuiz() {
+        // Tải lại lịch sử cũ từ LocalStorage nếu có trùng với số lượng câu hỏi
+        const savedAnswers = localStorage.getItem('quiz_history_data');
+        if (savedAnswers) {
+            userAnswers = JSON.parse(savedAnswers);
+        }
+
+        renderGrid();
+        showQuestion(currentIndex);
+    }
+
+    // Hiển thị câu hỏi
+    function showQuestion(index) {
+        currentIndex = index;
+        const q = questions[index];
+        const container = document.getElementById('question-container');
+        
+        document.getElementById('quiz-title').innerText = `Câu hỏi số ${q.question_number || (index + 1)}`;
+        document.getElementById('progress-text').innerText = `Câu: ${index + 1} / ${questions.length}`;
+
+        const savedAns = userAnswers[index];
+
+        let html = `
+            <div class="question-card">
+                <p style="font-size: 18px; font-weight: 500; line-height: 1.5; white-space: pre-line;">${q.question}</p>
+                <ul class="options-list">
+        `;
+
+        for (let key in q.options) {
+            let className = "option-item";
+            
+            if (savedAns) {
+                className += " disabled"; 
+                if (key === q.answer) {
+                    className += " correct"; // Đáp án đúng tô xanh
+                }
+                if (savedAns.chosen === key && key !== q.answer) {
+                    className += " wrong"; // Chọn sai tô đỏ
+                }
+            }
+
+            html += `
+                <li class="${className}" onclick="selectOption('${key}')">
+                    <strong>${key}.</strong> ${q.options[key]}
+                </li>
+            `;
+        }
+
+        html += `</ul></div>`;
+        container.innerHTML = html;
+
+        document.getElementById('btn-prev').disabled = (index === 0);
+        document.getElementById('btn-next').disabled = (index === questions.length - 1);
+
+        // Đổi màu viền câu đang chọn xem ở danh sách bên phải
+        document.querySelectorAll('.q-badge').forEach((badge, idx) => {
+            if(idx === index) badge.classList.add('current');
+            else badge.classList.remove('current');
+        });
+    }
+
+    // Khi chọn đáp án
+    function selectOption(key) {
+        if (userAnswers[currentIndex]) return; // Câu nào làm rồi không cho chọn lại trực tiếp
+
+        const correctAnswer = questions[currentIndex].answer;
+        const isCorrect = (key === correctAnswer);
+
+        userAnswers[currentIndex] = {
+            chosen: key,
+            isCorrect: isCorrect
+        };
+
+        // Lưu lịch sử vào bộ nhớ trình duyệt
+        localStorage.setItem('quiz_history_data', JSON.stringify(userAnswers));
+
+        showQuestion(currentIndex);
+        renderGrid();
+    }
+
+    // Sinh bản đồ 500 ô câu hỏi bên phải
+    function renderGrid() {
+        const grid = document.getElementById('question-grid');
+        grid.innerHTML = "";
+
+        questions.forEach((q, idx) => {
+            const badge = document.createElement('div');
+            badge.innerText = q.question_number || (idx + 1);
+            badge.className = "q-badge";
+            
+            if (userAnswers[idx]) {
+                if (userAnswers[idx].isCorrect) {
+                    badge.classList.add('answered-correct');
+                } else {
+                    badge.classList.add('answered-wrong');
+                }
+            }
+
+            if (idx === currentIndex) {
+                badge.classList.add('current');
+            }
+
+            badge.onclick = () => showQuestion(idx);
+            grid.appendChild(badge);
+        });
+    }
+
+    function nextQuestion() {
+        if (currentIndex < questions.length - 1) {
+            showQuestion(currentIndex + 1);
+        }
+    }
+
+    function prevQuestion() {
+        if (currentIndex > 0) {
+            showQuestion(currentIndex - 1);
+        }
+    }
+
+    // Nộp bài xem điểm
+    function submitQuiz() {
+        let totalCorrect = 0;
+        let totalAnswered = Object.keys(userAnswers).length;
+
+        for (let idx in userAnswers) {
+            if (userAnswers[idx].isCorrect) {
+                totalCorrect++;
+            }
+        }
+
+        const scoreBox = document.getElementById('result-box');
+        const scoreText = document.getElementById('score-text');
+        
+        scoreText.innerHTML = `
+            Kết quả: Đúng <span style="color:green; font-size: 22px;">${totalCorrect}</span> / ${questions.length} câu.<br>
+            Tỷ lệ chính xác: ${((totalCorrect / questions.length) * 100).toFixed(2)}%<br>
+            Số câu chưa hoàn thành: ${questions.length - totalAnswered} câu.
+        `;
+        
+        scoreBox.style.display = "block";
+        document.querySelector('.quiz-area').scrollTop = 0;
+    }
+
+    // Làm lại từ đầu
+    function resetQuiz() {
+        if(confirm("Bạn có chắc chắn muốn xoá lịch sử trả lời và làm lại từ đầu không?")) {
+            userAnswers = {};
+            localStorage.removeItem('quiz_history_data');
+            document.getElementById('result-box').style.display = "none";
+            initQuiz();
+        }
+    }
+</script>
+
+</body>
+</html>
